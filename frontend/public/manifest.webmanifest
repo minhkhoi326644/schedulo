@@ -1,0 +1,20 @@
+{
+  "id": "https://tempora.mkhoi207.io.vn/",
+  "name": "Tempora",
+  "short_name": "Tempora",
+  "description": "Sắp xếp lịch học & công việc khoa học mỗi ngày.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/tempora-icon.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

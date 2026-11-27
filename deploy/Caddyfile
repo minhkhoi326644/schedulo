@@ -1,0 +1,4 @@
+tempora.mkhoi207.io.vn {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:4100
+}

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e1b4b"/>
+      <stop offset="50%" stop-color="#4338ca"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <radialGradient id="orb" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(104 96) rotate(45) scale(130)">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="35%" stop-color="#a5b4fc" stop-opacity="0.75"/>
+      <stop offset="70%" stop-color="#38bdf8" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#c084fc" stop-opacity="0.25"/>
+    </radialGradient>
+    <linearGradient id="ribbon" x1="40" y1="180" x2="220" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f472b6"/>
+      <stop offset="50%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#fde047"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <circle cx="128" cy="128" r="76" fill="url(#orb)"/>
+  <path d="M44 156C78 106 154 166 212 96" stroke="url(#ribbon)" stroke-width="18" stroke-linecap="round" stroke-opacity="0.88"/>
+  <circle cx="96" cy="92" r="22" fill="#ffffff" fill-opacity="0.55"/>
+  <circle cx="176" cy="74" r="6" fill="#ffffff" fill-opacity="0.85"/>
+  <circle cx="72" cy="184" r="4" fill="#38bdf8"/>
+</svg>
