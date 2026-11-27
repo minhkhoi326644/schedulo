@@ -12,12 +12,14 @@ import {
   LogOut,
   MapPin,
   Plus,
+  RefreshCw,
   Search,
   Sparkles,
   UserCog,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useIsMobile } from '../hooks/useMediaQuery';
 import { CATEGORY_META, ScheduleCategory, ScheduleItem } from '../types';
 import { ApiError, notificationApi, scheduleApi } from '../lib/api';
 import {
@@ -38,15 +40,26 @@ import { ProfileModal } from './ProfileModal';
 import { NotificationModal } from './NotificationModal';
 import { BrandLogo, CategoryIcon, UserAvatar } from './UserAvatar';
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+type ViewMode = 'day' | 'week' | 'month' | 'overview';
+
 export function Dashboard() {
   const { user, logout } = useAuth();
-  const [viewMode, setViewMode] = useState<'day' | 'week' | 'month' | 'overview'>(
-    () =>
-      typeof window !== 'undefined' && window.innerWidth < 768 ? 'day' : 'week',
+  const isMobile = useIsMobile();
+  const [viewMode, setViewMode] = useState<ViewMode>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'day' : 'week',
   );
   const [anchorDate, setAnchorDate] = useState(() => new Date());
+  const [slideDir, setSlideDir] = useState<'next' | 'prev' | null>(null);
+  const [slideKey, setSlideKey] = useState(0);
   const [items, setItems] = useState<ScheduleItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [pullDistance, setPullDistance] = useState(0);
 
   const [search, setSearch] = useState('');
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -58,7 +71,8 @@ export function Dashboard() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [pushSubscribed, setPushSubscribed] = useState(false);
-  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null);
 
   const [editingItem, setEditingItem] = useState<ScheduleItem | null>(null);
   const [modalDefaults, setModalDefaults] = useState<
@@ -69,8 +83,30 @@ export function Dashboard() {
     text: string;
   } | null>(null);
 
-  // Touch swipe tracking for native mobile navigation
+  // Touch swipe & pull-to-refresh tracking + per-tab scroll position map
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const tabScrollRef = useRef<Record<ViewMode, number>>({
+    day: 0,
+    week: 0,
+    month: 0,
+    overview: 0,
+  });
+
+  // A2: Never get stuck on mobile-only 'overview' tab when rotating/resizing to Desktop (>= 768px)
+  useEffect(() => {
+    if (!isMobile && viewMode === 'overview') {
+      setViewMode('week');
+    }
+  }, [isMobile, viewMode]);
+
+  const switchTab = (next: ViewMode) => {
+    if (next === viewMode) return;
+    tabScrollRef.current[viewMode] = window.scrollY;
+    setViewMode(next);
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: tabScrollRef.current[next] || 0 });
+    });
+  };
 
   const showToast = (type: 'success' | 'error', text: string) => {
     setToast({ type, text });
@@ -80,7 +116,7 @@ export function Dashboard() {
   useEffect(() => {
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
-      setDeferredInstallPrompt(e);
+      setDeferredInstallPrompt(e as BeforeInstallPromptEvent);
     };
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
 
@@ -163,6 +199,8 @@ export function Dashboard() {
     } else if (viewMode === 'month') {
       next.setMonth(next.getMonth() - 1);
     }
+    setSlideDir('prev');
+    setSlideKey((k) => k + 1);
     setAnchorDate(next);
   };
 
@@ -175,6 +213,8 @@ export function Dashboard() {
     } else if (viewMode === 'month') {
       next.setMonth(next.getMonth() + 1);
     }
+    setSlideDir('next');
+    setSlideKey((k) => k + 1);
     setAnchorDate(next);
   };
 
@@ -184,14 +224,38 @@ export function Dashboard() {
     touchStartRef.current = { x: t.clientX, y: t.clientY };
   };
 
-  const handleTouchEnd = (e: React.TouchEvent) => {
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!touchStartRef.current || !isMobile || viewMode === 'overview') return;
+    if (window.scrollY > 0) return;
+    const dy = e.touches[0].clientY - touchStartRef.current.y;
+    const dx = Math.abs(e.touches[0].clientX - touchStartRef.current.x);
+    if (dy > 16 && dy > dx * 1.5) {
+      setPullDistance(Math.min(dy * 0.45, 72));
+    }
+  };
+
+  const handleTouchEnd = async (e: React.TouchEvent) => {
     if (!touchStartRef.current || viewMode === 'overview') {
+      setPullDistance(0);
       return;
     }
     const t = e.changedTouches[0];
     const dx = t.clientX - touchStartRef.current.x;
     const dy = t.clientY - touchStartRef.current.y;
     touchStartRef.current = null;
+
+    // Pull-to-refresh on mobile Day/Week agenda
+    if (pullDistance >= 52 && !refreshing) {
+      setPullDistance(0);
+      setRefreshing(true);
+      try {
+        await fetchSchedules();
+      } finally {
+        setRefreshing(false);
+      }
+      return;
+    }
+    setPullDistance(0);
 
     // Horizontal swipe threshold (avoid triggering during vertical scroll)
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) {
@@ -601,10 +665,31 @@ export function Dashboard() {
 
         {/* Calendar / Mobile Overview Workspace */}
         <section
-          className="space-y-3 sm:space-y-4 min-w-0"
+          className="space-y-3 md:space-y-4 min-w-0"
           onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
         >
+          {/* Pull-to-refresh indicator on Mobile */}
+          {(pullDistance > 8 || refreshing) && (
+            <div
+              style={{
+                height: refreshing ? 40 : Math.max(24, pullDistance),
+              }}
+              className="md:hidden flex items-center justify-center gap-2 text-xs font-semibold text-indigo-600 transition-all overflow-hidden"
+            >
+              <RefreshCw
+                className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`}
+              />
+              <span>
+                {refreshing
+                  ? 'Đang làm mới lịch...'
+                  : pullDistance >= 52
+                    ? 'Thả để làm mới'
+                    : 'Kéo xuống để làm mới'}
+              </span>
+            </div>
+          )}
           {viewMode === 'overview' ? (
             /* Native Mobile Overview & Account Screen */
             <div className="space-y-4 animate-sheet-up">
@@ -849,10 +934,32 @@ export function Dashboard() {
 
               {/* Calendar View */}
               {loading && items.length === 0 ? (
-                <div className="bg-white rounded-2xl border border-slate-200 p-16 text-center text-sm text-slate-400">
-                  Đang tải thời khóa biểu...
+                <div className="space-y-3">
+                  {[1, 2, 3].map((n) => (
+                    <div
+                      key={n}
+                      className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-3.5 animate-pulse"
+                    >
+                      <div className="w-12 h-10 rounded-xl bg-slate-200/80 shrink-0" />
+                      <div className="flex-1 space-y-2">
+                        <div className="h-4 w-2/3 bg-slate-200/80 rounded-lg" />
+                        <div className="h-3 w-1/3 bg-slate-100 rounded-lg" />
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ) : viewMode === 'day' ? (
+              ) : (
+                <div
+                  key={`${viewMode}-${slideKey}`}
+                  className={
+                    slideDir === 'next'
+                      ? 'animate-slide-next'
+                      : slideDir === 'prev'
+                        ? 'animate-slide-prev'
+                        : undefined
+                  }
+                >
+                  {viewMode === 'day' ? (
                 <>
                   <div className="md:hidden">
                     <MobileDayAgenda
@@ -941,8 +1048,10 @@ export function Dashboard() {
                       endTime: '10:00',
                     })
                   }
-                  onSelectItem={openEditModal}
-                />
+                    onSelectItem={openEditModal}
+                  />
+                )}
+                </div>
               )}
             </>
           )}
@@ -953,8 +1062,8 @@ export function Dashboard() {
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/92 backdrop-blur-xl border-t border-slate-200/90 px-2 pt-1.5 pb-safe flex items-center justify-around shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
         <button
           type="button"
-          onClick={() => setViewMode('day')}
-          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-bold transition cursor-pointer ${
+          onClick={() => switchTab('day')}
+          className={`min-w-[48px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-xl text-[11px] font-bold transition active:scale-95 cursor-pointer ${
             viewMode === 'day' ? 'text-indigo-600' : 'text-slate-400'
           }`}
         >
@@ -963,8 +1072,8 @@ export function Dashboard() {
         </button>
         <button
           type="button"
-          onClick={() => setViewMode('week')}
-          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-bold transition cursor-pointer ${
+          onClick={() => switchTab('week')}
+          className={`min-w-[48px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-xl text-[11px] font-bold transition active:scale-95 cursor-pointer ${
             viewMode === 'week' ? 'text-indigo-600' : 'text-slate-400'
           }`}
         >
@@ -981,8 +1090,8 @@ export function Dashboard() {
         </button>
         <button
           type="button"
-          onClick={() => setViewMode('month')}
-          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-bold transition cursor-pointer ${
+          onClick={() => switchTab('month')}
+          className={`min-w-[48px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-xl text-[11px] font-bold transition active:scale-95 cursor-pointer ${
             viewMode === 'month' ? 'text-indigo-600' : 'text-slate-400'
           }`}
         >
@@ -991,8 +1100,8 @@ export function Dashboard() {
         </button>
         <button
           type="button"
-          onClick={() => setViewMode('overview')}
-          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-bold transition cursor-pointer ${
+          onClick={() => switchTab('overview')}
+          className={`min-w-[48px] min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-xl text-[11px] font-bold transition active:scale-95 cursor-pointer ${
             viewMode === 'overview' ? 'text-indigo-600' : 'text-slate-400'
           }`}
         >

@@ -14,6 +14,7 @@ import { ApiError, scheduleApi } from '../lib/api';
 import { formatDateISO, formatDateVN, getDayLabel } from '../lib/date';
 import { DateInputVN, TimeInput24 } from './DateTimeInputs';
 import { CategoryIcon } from './UserAvatar';
+import { BottomSheet } from './BottomSheet';
 
 export interface ScheduleModalDefaults {
   isRecurring?: boolean;
@@ -120,6 +121,7 @@ export function ScheduleModal({
   const [conflicts, setConflicts] = useState<ScheduleItem[]>([]);
   const [checkingConflict, setCheckingConflict] = useState(false);
   const [hasTouchedTime, setHasTouchedTime] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -130,6 +132,7 @@ export function ScheduleModal({
     setConflicts([]);
     setAllowConflict(false);
     setHasTouchedTime(Boolean(editingItem || defaults));
+    setIsDirty(false);
 
     if (editingItem) {
       setTitle(editingItem.title);
@@ -230,12 +233,20 @@ export function ScheduleModal({
     editingItem?.id,
   ]);
 
-  if (!open) return null;
-
   const formCopy = CATEGORY_FORM_COPY[category];
+
+  const handleRequestClose = () => {
+    if (isDirty) {
+      if (!window.confirm('Bạn có thay đổi chưa lưu. Bỏ thay đổi?')) {
+        return;
+      }
+    }
+    onClose();
+  };
 
   const handleCategoryChange = (next: ScheduleCategory) => {
     setCategory(next);
+    setIsDirty(true);
     if (!editingItem) {
       setColor(CATEGORY_META[next].defaultColor);
     }
@@ -317,39 +328,40 @@ export function ScheduleModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4">
-      <div className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl shadow-2xl border-t sm:border border-slate-200 overflow-hidden max-h-[92dvh] flex flex-col animate-sheet-up">
-        {/* Mobile Drag Handle */}
-        <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-slate-50/60">
-          <div className="w-10 h-1 rounded-full bg-slate-300" />
-        </div>
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 bg-slate-50/60">
-          <div className="flex items-center gap-2.5">
-            <span
-              style={{ backgroundColor: `${color}18`, color }}
-              className="w-8 h-8 rounded-xl flex items-center justify-center"
-            >
-              <CategoryIcon category={category} className="w-4 h-4" />
-            </span>
-            <h2 className="text-base font-bold text-slate-900">
-              {editingItem ? 'Chỉnh sửa lịch' : 'Thêm lịch mới'}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer"
+    <BottomSheet
+      open={open}
+      onRequestClose={handleRequestClose}
+      maxWidthClass="md:max-w-lg"
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between px-5 md:px-6 py-3 md:py-4 border-b border-slate-100 bg-slate-50/60 shrink-0">
+        <div className="flex items-center gap-2.5">
+          <span
+            style={{ backgroundColor: `${color}18`, color }}
+            className="w-8 h-8 rounded-xl flex items-center justify-center"
           >
-            <X className="w-5 h-5" />
-          </button>
+            <CategoryIcon category={category} className="w-4 h-4" />
+          </span>
+          <h2 className="text-base font-bold text-slate-900">
+            {editingItem ? 'Chỉnh sửa lịch' : 'Thêm lịch mới'}
+          </h2>
         </div>
-
-        {/* Form Body */}
-        <form
-          onSubmit={handleSubmit}
-          className="p-6 space-y-4 overflow-y-auto flex-1"
+        <button
+          type="button"
+          onClick={handleRequestClose}
+          aria-label="Đóng"
+          className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 active:bg-slate-200 cursor-pointer"
         >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Form Body */}
+      <form
+        onSubmit={handleSubmit}
+        onChange={() => setIsDirty(true)}
+        className="p-5 md:p-6 space-y-4 overflow-y-auto overscroll-contain flex-1"
+      >
           {error && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
               {error}
@@ -401,7 +413,7 @@ export function ScheduleModal({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
                 Phân loại
@@ -601,7 +613,7 @@ export function ScheduleModal({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
                 {formCopy.locationLabel}
@@ -628,7 +640,7 @@ export function ScheduleModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">
                 Màu hiển thị
@@ -726,15 +738,15 @@ export function ScheduleModal({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={onClose}
-                className="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                onClick={handleRequestClose}
+                className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 active:bg-slate-200 transition cursor-pointer"
               >
                 Hủy
               </button>
               <button
                 type="submit"
                 disabled={submitting || (conflicts.length > 0 && !allowConflict)}
-                className="px-5 py-2 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white shadow-xs transition cursor-pointer"
+                className="min-h-[44px] px-5 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 active:scale-95 disabled:opacity-50 text-white shadow-xs transition cursor-pointer"
               >
                 {submitting
                   ? 'Đang lưu...'
@@ -745,7 +757,6 @@ export function ScheduleModal({
             </div>
           </div>
         </form>
-      </div>
-    </div>
+    </BottomSheet>
   );
 }

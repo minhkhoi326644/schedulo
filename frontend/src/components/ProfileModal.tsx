@@ -9,6 +9,7 @@ import {
   IMAGE_AVATARS,
   UserAvatar,
 } from './UserAvatar';
+import { BottomSheet } from './BottomSheet';
 
 interface ProfileModalProps {
   open: boolean;
@@ -47,7 +48,7 @@ export function ProfileModal({ open, onClose, onSaved }: ProfileModalProps) {
     setSuccess('');
   }, [open, user]);
 
-  if (!open || !user) return null;
+  if (!user) return null;
 
   const isImageAvatar = IMAGE_AVATARS.some((a) => a.id === avatarPreset);
 
@@ -110,23 +111,20 @@ export function ProfileModal({ open, onClose, onSaved }: ProfileModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4">
-      <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl border-t sm:border border-slate-200 overflow-hidden max-h-[92dvh] flex flex-col animate-sheet-up">
-        <div className="sm:hidden flex justify-center pt-2.5 pb-1">
-          <div className="w-10 h-1 rounded-full bg-slate-300" />
-        </div>
-        <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100">
-          <h2 className="text-base font-bold text-slate-900">
-            Tài khoản cá nhân
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <BottomSheet open={open} onRequestClose={onClose} maxWidthClass="md:max-w-md">
+      <div className="flex items-center justify-between px-5 md:px-6 py-3 md:py-4 border-b border-slate-100 shrink-0">
+        <h2 className="text-base font-bold text-slate-900">
+          Tài khoản cá nhân
+        </h2>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Đóng"
+          className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 active:bg-slate-200 cursor-pointer"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
 
         {/* Tab Switcher */}
         <div className="px-6 pt-4">
@@ -371,25 +369,24 @@ export function ProfileModal({ open, onClose, onSaved }: ProfileModalProps) {
               />
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 pb-safe">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 active:bg-slate-200 transition cursor-pointer"
               >
                 Đóng
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-5 py-2 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white shadow-xs transition cursor-pointer"
+                className="min-h-[44px] px-5 py-2 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 active:scale-95 disabled:opacity-50 text-white shadow-xs transition cursor-pointer"
               >
                 {submitting ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
               </button>
             </div>
           </form>
         )}
-      </div>
-    </div>
+    </BottomSheet>
   );
 }
