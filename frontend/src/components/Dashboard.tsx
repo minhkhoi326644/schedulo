@@ -354,7 +354,7 @@ export function Dashboard() {
 
             <div className="h-6 w-px bg-slate-200 hidden sm:block" />
 
-            <div className="flex items-center gap-1">
+            <div className="hidden md:flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setProfileOpen(true)}
@@ -379,7 +379,7 @@ export function Dashboard() {
                 type="button"
                 onClick={logout}
                 title="Đăng xuất"
-                className="hidden md:inline-flex p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -997,7 +997,7 @@ export function Dashboard() {
           }`}
         >
           <LayoutGrid className="w-5 h-5" />
-          <span>Tổng quan</span>
+          <span>Cá nhân</span>
         </button>
       </nav>
 

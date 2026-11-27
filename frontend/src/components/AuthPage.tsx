@@ -134,10 +134,10 @@ export function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-sky-100/70 flex items-center justify-center p-4">
-      <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 bg-white rounded-3xl shadow-2xl shadow-indigo-200/50 border border-slate-200/80 overflow-hidden">
-        {/* Left Branding Panel */}
-        <div className="bg-gradient-to-br from-indigo-600 via-violet-600 to-sky-600 text-white p-8 md:p-10 flex flex-col justify-between relative overflow-hidden">
+    <div className="min-h-[100dvh] bg-white md:bg-gradient-to-br md:from-indigo-50 md:via-white md:to-sky-100/70 flex flex-col md:flex-row items-stretch md:items-center justify-center md:p-4 pt-safe pb-safe">
+      <div className="w-full md:max-w-4xl flex-1 md:flex-none grid grid-cols-1 md:grid-cols-2 bg-white md:rounded-3xl md:shadow-2xl md:shadow-indigo-200/50 md:border md:border-slate-200/80 overflow-hidden">
+        {/* Desktop-only Left Branding Panel */}
+        <div className="hidden md:flex bg-gradient-to-br from-indigo-600 via-violet-600 to-sky-600 text-white p-10 flex-col justify-between relative overflow-hidden">
           <div className="absolute -right-16 -top-16 w-52 h-52 rounded-full bg-white/10 blur-2xl pointer-events-none" />
           <div className="absolute -left-12 -bottom-12 w-44 h-44 rounded-full bg-sky-300/20 blur-2xl pointer-events-none" />
 
@@ -184,8 +184,19 @@ export function AuthPage() {
           </p>
         </div>
 
-        {/* Right Form Panel */}
-        <div className="p-8 md:p-10 flex flex-col justify-center">
+        {/* Right Form Panel (Full-bleed native mobile app auth screen on < md) */}
+        <div className="px-6 py-8 sm:p-10 flex flex-col justify-center">
+          {/* Compact Native Mobile App Header */}
+          <div className="md:hidden flex flex-col items-center text-center mb-7">
+            <BrandLogo size="lg" />
+            <h1 className="text-2xl font-extrabold tracking-tight bg-gradient-to-r from-indigo-700 via-indigo-600 to-sky-600 bg-clip-text text-transparent mt-3">
+              Tempora
+            </h1>
+            <p className="text-xs text-slate-500 mt-1">
+              Sắp xếp lịch học & công việc khoa học mỗi ngày
+            </p>
+          </div>
+
           {mode !== 'forgot' ? (
             <div className="flex bg-slate-100 p-1 rounded-xl mb-6">
               <button
