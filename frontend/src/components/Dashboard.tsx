@@ -32,6 +32,7 @@ import {
 import { DayView } from './DayView';
 import { WeekView } from './WeekView';
 import { MonthView } from './MonthView';
+import { MobileDayAgenda, MobileWeekAgenda } from './MobileViews';
 import { ScheduleModal, ScheduleModalDefaults } from './ScheduleModal';
 import { ProfileModal } from './ProfileModal';
 import { NotificationModal } from './NotificationModal';
@@ -178,13 +179,13 @@ export function Dashboard() {
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (viewMode === 'week' || viewMode === 'overview') return;
+    if (viewMode === 'overview') return;
     const t = e.touches[0];
     touchStartRef.current = { x: t.clientX, y: t.clientY };
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
-    if (!touchStartRef.current || viewMode === 'week' || viewMode === 'overview') {
+    if (!touchStartRef.current || viewMode === 'overview') {
       return;
     }
     const t = e.changedTouches[0];
@@ -769,8 +770,12 @@ export function Dashboard() {
             </div>
           ) : (
             <>
-              {/* Toolbar */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              {/* Desktop Toolbar (hidden on mobile for Day & Week since MobileViews have native compact headers) */}
+              <div
+                className={`${
+                  viewMode === 'month' ? 'flex' : 'hidden md:flex'
+                } flex-wrap items-center justify-between gap-2`}
+              >
                 <div className="flex items-center gap-2 min-w-0">
                   <button
                     type="button"
@@ -848,37 +853,81 @@ export function Dashboard() {
                   Đang tải thời khóa biểu...
                 </div>
               ) : viewMode === 'day' ? (
-                <DayView
-                  selectedDate={anchorDate}
-                  onChangeDate={setAnchorDate}
-                  items={items}
-                  onSelectSlot={(date, startTime, endTime) =>
-                    openCreateModal({
-                      isRecurring: true,
-                      dayOfWeek: date.getDay(),
-                      date: formatDateISO(date),
-                      startTime,
-                      endTime,
-                    })
-                  }
-                  onSelectItem={openEditModal}
-                />
+                <>
+                  <div className="md:hidden">
+                    <MobileDayAgenda
+                      selectedDate={anchorDate}
+                      onChangeDate={setAnchorDate}
+                      items={items}
+                      onSelectSlot={(date, startTime, endTime) =>
+                        openCreateModal({
+                          isRecurring: true,
+                          dayOfWeek: date.getDay(),
+                          date: formatDateISO(date),
+                          startTime,
+                          endTime,
+                        })
+                      }
+                      onSelectItem={openEditModal}
+                    />
+                  </div>
+                  <div className="hidden md:block">
+                    <DayView
+                      selectedDate={anchorDate}
+                      onChangeDate={setAnchorDate}
+                      items={items}
+                      onSelectSlot={(date, startTime, endTime) =>
+                        openCreateModal({
+                          isRecurring: true,
+                          dayOfWeek: date.getDay(),
+                          date: formatDateISO(date),
+                          startTime,
+                          endTime,
+                        })
+                      }
+                      onSelectItem={openEditModal}
+                    />
+                  </div>
+                </>
               ) : viewMode === 'week' ? (
-                <WeekView
-                  weekDates={weekDates}
-                  items={items}
-                  onSelectSlot={(date, startTime, endTime) =>
-                    openCreateModal({
-                      isRecurring: true,
-                      dayOfWeek: date.getDay(),
-                      date: formatDateISO(date),
-                      startTime,
-                      endTime,
-                    })
-                  }
-                  onSelectItem={openEditModal}
-                  onDropItem={handleDropItem}
-                />
+                <>
+                  <div className="md:hidden">
+                    <MobileWeekAgenda
+                      weekDates={weekDates}
+                      items={items}
+                      onPrevWeek={navigatePrev}
+                      onNextWeek={navigateNext}
+                      onToday={() => setAnchorDate(new Date())}
+                      onSelectDate={(date) =>
+                        openCreateModal({
+                          isRecurring: true,
+                          dayOfWeek: date.getDay(),
+                          date: formatDateISO(date),
+                          startTime: '08:00',
+                          endTime: '10:00',
+                        })
+                      }
+                      onSelectItem={openEditModal}
+                    />
+                  </div>
+                  <div className="hidden md:block">
+                    <WeekView
+                      weekDates={weekDates}
+                      items={items}
+                      onSelectSlot={(date, startTime, endTime) =>
+                        openCreateModal({
+                          isRecurring: true,
+                          dayOfWeek: date.getDay(),
+                          date: formatDateISO(date),
+                          startTime,
+                          endTime,
+                        })
+                      }
+                      onSelectItem={openEditModal}
+                      onDropItem={handleDropItem}
+                    />
+                  </div>
+                </>
               ) : (
                 <MonthView
                   anchorDate={anchorDate}
