@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   Calendar,
@@ -8,11 +8,14 @@ import {
   ChevronRight,
   Clock,
   Download,
+  LayoutGrid,
   LogOut,
   MapPin,
   Plus,
   Search,
   Sparkles,
+  UserCog,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { CATEGORY_META, ScheduleCategory, ScheduleItem } from '../types';
@@ -36,14 +39,16 @@ import { BrandLogo, CategoryIcon, UserAvatar } from './UserAvatar';
 
 export function Dashboard() {
   const { user, logout } = useAuth();
-  const [viewMode, setViewMode] = useState<'day' | 'week' | 'month'>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 768 ? 'day' : 'week',
+  const [viewMode, setViewMode] = useState<'day' | 'week' | 'month' | 'overview'>(
+    () =>
+      typeof window !== 'undefined' && window.innerWidth < 768 ? 'day' : 'week',
   );
   const [anchorDate, setAnchorDate] = useState(() => new Date());
   const [items, setItems] = useState<ScheduleItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [search, setSearch] = useState('');
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<
     ScheduleCategory | 'ALL'
   >('ALL');
@@ -63,12 +68,14 @@ export function Dashboard() {
     text: string;
   } | null>(null);
 
+  // Touch swipe tracking for native mobile navigation
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+
   const showToast = (type: 'success' | 'error', text: string) => {
     setToast({ type, text });
     setTimeout(() => setToast(null), 3500);
   };
 
-  // Listen for PWA install prompt + check push notification status
   useEffect(() => {
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
@@ -152,7 +159,7 @@ export function Dashboard() {
       next.setDate(next.getDate() - 1);
     } else if (viewMode === 'week') {
       next.setDate(next.getDate() - 7);
-    } else {
+    } else if (viewMode === 'month') {
       next.setMonth(next.getMonth() - 1);
     }
     setAnchorDate(next);
@@ -164,10 +171,35 @@ export function Dashboard() {
       next.setDate(next.getDate() + 1);
     } else if (viewMode === 'week') {
       next.setDate(next.getDate() + 7);
-    } else {
+    } else if (viewMode === 'month') {
       next.setMonth(next.getMonth() + 1);
     }
     setAnchorDate(next);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (viewMode === 'week' || viewMode === 'overview') return;
+    const t = e.touches[0];
+    touchStartRef.current = { x: t.clientX, y: t.clientY };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (!touchStartRef.current || viewMode === 'week' || viewMode === 'overview') {
+      return;
+    }
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchStartRef.current.x;
+    const dy = t.clientY - touchStartRef.current.y;
+    touchStartRef.current = null;
+
+    // Horizontal swipe threshold (avoid triggering during vertical scroll)
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (dx < 0) {
+        navigateNext();
+      } else {
+        navigatePrev();
+      }
+    }
   };
 
   const openCreateModal = (defaults?: ScheduleModalDefaults) => {
@@ -237,13 +269,13 @@ export function Dashboard() {
         : formatMonthTitle(anchorDate);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/25 to-sky-50/30 flex flex-col pb-20 md:pb-0">
+    <div className="min-h-[100dvh] bg-gradient-to-br from-slate-50 via-indigo-50/25 to-sky-50/30 flex flex-col pb-24 md:pb-0">
       {/* Top Navbar */}
-      <header className="bg-white/85 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
+      <header className="bg-white/90 backdrop-blur-xl border-b border-slate-200/80 sticky top-0 z-30 pt-safe">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           {/* Brand */}
           <div className="flex items-center gap-2.5 shrink-0">
-            <BrandLogo size="md" />
+            <BrandLogo size="sm" />
             <h1 className="text-lg font-extrabold tracking-tight bg-gradient-to-r from-indigo-700 via-indigo-600 to-sky-600 bg-clip-text text-transparent leading-none">
               Tempora
             </h1>
@@ -264,13 +296,34 @@ export function Dashboard() {
           </div>
 
           {/* Right actions */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5">
+          <div className="flex items-center gap-1 sm:gap-2.5">
+            {/* Mobile Search Toggle */}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileSearchOpen((prev) => !prev);
+                if (mobileSearchOpen) setSearch('');
+              }}
+              aria-label="Tìm kiếm"
+              className={`md:hidden p-2 rounded-xl transition cursor-pointer ${
+                mobileSearchOpen || search
+                  ? 'bg-indigo-50 text-indigo-600'
+                  : 'text-slate-500 active:bg-slate-100'
+              }`}
+            >
+              {mobileSearchOpen ? (
+                <X className="w-5 h-5" />
+              ) : (
+                <Search className="w-5 h-5" />
+              )}
+            </button>
+
             {deferredInstallPrompt && (
               <button
                 type="button"
                 onClick={handleInstallPWA}
                 title="Cài đặt ứng dụng Tempora"
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 <span className="hidden sm:inline">Cài app</span>
@@ -292,7 +345,7 @@ export function Dashboard() {
             <button
               type="button"
               onClick={() => openCreateModal()}
-              className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-sm font-semibold shadow-sm shadow-indigo-200 transition cursor-pointer"
+              className="hidden md:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-sm font-semibold shadow-sm shadow-indigo-200 transition cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Thêm lịch</span>
@@ -325,33 +378,78 @@ export function Dashboard() {
                 type="button"
                 onClick={logout}
                 title="Đăng xuất"
-                className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                className="hidden md:inline-flex p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
               </button>
             </div>
           </div>
         </div>
+
+        {/* Expandable Mobile Search Bar */}
+        {mobileSearchOpen && (
+          <div className="md:hidden px-3 pb-3 animate-sheet-up">
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                autoFocus
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Tìm môn học, phòng, giảng viên..."
+                className="w-full pl-10 pr-3.5 py-2 rounded-xl bg-slate-100 border border-transparent focus:bg-white focus:border-indigo-400 focus:outline-none text-sm"
+              />
+            </div>
+          </div>
+        )}
       </header>
 
-      {/* Mobile Search Bar */}
-      <div className="md:hidden px-3 pt-3">
-        <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm môn học, phòng, giảng viên..."
-            className="w-full pl-10 pr-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 focus:outline-none text-sm transition"
-          />
+      {/* Mobile Horizontal Scrollable Category Chip Rail */}
+      {viewMode !== 'overview' && (
+        <div className="xl:hidden px-3 pt-2.5 pb-0.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <button
+            type="button"
+            onClick={() => setCategoryFilter('ALL')}
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition cursor-pointer inline-flex items-center gap-1.5 ${
+              categoryFilter === 'ALL'
+                ? 'bg-slate-900 text-white shadow-xs'
+                : 'bg-white border border-slate-200 text-slate-600'
+            }`}
+          >
+            <Sparkles className="w-3 h-3" />
+            Tất cả
+          </button>
+          {(Object.keys(CATEGORY_META) as ScheduleCategory[]).map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setCategoryFilter(cat)}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition cursor-pointer inline-flex items-center gap-1.5 ${
+                categoryFilter === cat
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'bg-white border border-slate-200 text-slate-600'
+              }`}
+            >
+              <span
+                style={{
+                  color:
+                    categoryFilter === cat
+                      ? '#ffffff'
+                      : CATEGORY_META[cat].defaultColor,
+                }}
+              >
+                <CategoryIcon category={cat} className="w-3 h-3" />
+              </span>
+              {CATEGORY_META[cat].label}
+            </button>
+          ))}
         </div>
-      </div>
+      )}
 
       {/* Main Content */}
-      <main className="max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-5 flex-1 grid grid-cols-1 xl:grid-cols-[280px_1fr] gap-5">
-        {/* Left Sidebar (hidden on mobile below calendar via order) */}
-        <aside className="space-y-4 order-2 xl:order-1">
+      <main className="max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-3 sm:py-5 flex-1 grid grid-cols-1 xl:grid-cols-[280px_1fr] gap-5">
+        {/* Desktop Left Sidebar */}
+        <aside className="hidden xl:block space-y-4">
           {/* Welcome + Stats Card */}
           <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm space-y-3.5">
             <div className="flex items-center justify-between">
@@ -500,144 +598,315 @@ export function Dashboard() {
           </div>
         </aside>
 
-        {/* Calendar Workspace */}
-        <section className="space-y-4 min-w-0 order-1 xl:order-2">
-          {/* Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setAnchorDate(new Date())}
-                className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 text-xs font-bold text-slate-700 shadow-2xs transition cursor-pointer"
-              >
-                Hôm nay
-              </button>
-              <div className="flex items-center bg-white border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
+        {/* Calendar / Mobile Overview Workspace */}
+        <section
+          className="space-y-3 sm:space-y-4 min-w-0"
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+        >
+          {viewMode === 'overview' ? (
+            /* Native Mobile Overview & Account Screen */
+            <div className="space-y-4 animate-sheet-up">
+              {/* User Hero Card */}
+              <div className="bg-gradient-to-br from-indigo-600 via-violet-600 to-sky-600 rounded-3xl p-5 text-white shadow-lg shadow-indigo-200/60">
+                <div className="flex items-center gap-3.5">
+                  <UserAvatar
+                    fullName={user?.fullName}
+                    color={user?.avatarColor}
+                    preset={user?.avatarPreset}
+                    size="md"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs text-indigo-100">Xin chào,</p>
+                    <p className="text-lg font-extrabold truncate leading-tight">
+                      {user?.fullName}
+                    </p>
+                    <p className="text-[11px] text-indigo-100/80">
+                      Hôm nay · {formatDateVN(new Date())}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 mt-4">
+                  <div className="bg-white/15 backdrop-blur rounded-2xl p-3">
+                    <p className="text-2xl font-extrabold leading-none">
+                      {weeklyStats.totalSessions}
+                    </p>
+                    <p className="text-[11px] text-indigo-100 mt-1">
+                      Buổi tuần này
+                    </p>
+                  </div>
+                  <div className="bg-white/15 backdrop-blur rounded-2xl p-3">
+                    <p className="text-2xl font-extrabold leading-none">
+                      {weeklyStats.totalHours}h
+                    </p>
+                    <p className="text-[11px] text-indigo-100 mt-1">
+                      Tổng thời lượng
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Today's Agenda Card */}
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+                <div className="flex items-center justify-between mb-3">
+                  <h2 className="text-sm font-bold text-slate-900">
+                    Lịch hôm nay
+                  </h2>
+                  <span className="text-xs font-bold text-indigo-600">
+                    {todayItems.length} lịch
+                  </span>
+                </div>
+
+                {todayItems.length === 0 ? (
+                  <div className="py-6 text-center space-y-1.5">
+                    <p className="text-xs text-slate-400">
+                      Hôm nay bạn chưa có lịch nào.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openCreateModal()}
+                      className="text-xs font-bold text-indigo-600 cursor-pointer"
+                    >
+                      + Thêm lịch ngay
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {todayItems.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => openEditModal(item)}
+                        className="w-full text-left p-3 rounded-xl bg-slate-50/70 border border-slate-100 active:scale-[0.99] transition flex items-center gap-3 cursor-pointer"
+                      >
+                        <div
+                          style={{
+                            backgroundColor: `${item.color}18`,
+                            color: item.color,
+                          }}
+                          className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                        >
+                          <CategoryIcon
+                            category={item.category}
+                            className="w-4 h-4"
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-bold text-slate-900 truncate">
+                            {item.title}
+                          </p>
+                          <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                            <Clock className="w-3 h-3 shrink-0" />
+                            {item.isAllDay
+                              ? 'Cả ngày'
+                              : `${item.startTime} – ${item.endTime}`}
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Quick Settings Menu (App-like Settings List) */}
+              <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 shadow-sm overflow-hidden">
                 <button
                   type="button"
-                  onClick={navigatePrev}
-                  className="p-1.5 hover:bg-slate-50 text-slate-600 cursor-pointer"
+                  onClick={() => setProfileOpen(true)}
+                  className="w-full px-4 py-3.5 flex items-center justify-between active:bg-slate-50 transition cursor-pointer"
                 >
-                  <ChevronLeft className="w-4 h-4" />
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                      <UserCog className="w-4 h-4" />
+                    </div>
+                    <div className="text-left">
+                      <p className="text-sm font-bold text-slate-800">
+                        Hồ sơ, Avatar & Đổi mật khẩu
+                      </p>
+                      <p className="text-xs text-slate-400">{user?.email}</p>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
                 </button>
+
                 <button
                   type="button"
-                  onClick={navigateNext}
-                  className="p-1.5 hover:bg-slate-50 text-slate-600 border-l border-slate-200 cursor-pointer"
+                  onClick={() => setNotifOpen(true)}
+                  className="w-full px-4 py-3.5 flex items-center justify-between active:bg-slate-50 transition cursor-pointer"
                 >
-                  <ChevronRight className="w-4 h-4" />
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                      <Bell className="w-4 h-4" />
+                    </div>
+                    <div className="text-left">
+                      <p className="text-sm font-bold text-slate-800">
+                        Thông báo đẩy & Cài ứng dụng
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        {pushSubscribed
+                          ? 'Đang bật thông báo đẩy'
+                          : 'Chưa bật thông báo đẩy'}
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="w-full px-4 py-3.5 flex items-center justify-between active:bg-rose-50 transition cursor-pointer"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                      <LogOut className="w-4 h-4" />
+                    </div>
+                    <p className="text-sm font-bold text-rose-600">Đăng xuất</p>
+                  </div>
                 </button>
               </div>
-              <h2 className="text-sm sm:text-lg font-extrabold text-slate-900 ml-0.5 truncate">
-                {rangeLabel}
-              </h2>
             </div>
-
-            <div className="hidden md:flex items-center gap-2">
-              <div className="flex bg-slate-200/70 p-1 rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => setViewMode('day')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
-                    viewMode === 'day'
-                      ? 'bg-white text-indigo-700 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <CalendarDays className="w-3.5 h-3.5" />
-                  Ngày
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('week')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
-                    viewMode === 'week'
-                      ? 'bg-white text-indigo-700 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <CalendarRange className="w-3.5 h-3.5" />
-                  Tuần
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('month')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
-                    viewMode === 'month'
-                      ? 'bg-white text-indigo-700 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Calendar className="w-3.5 h-3.5" />
-                  Tháng
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Calendar View */}
-          {loading && items.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-16 text-center text-sm text-slate-400">
-              Đang tải thời khóa biểu...
-            </div>
-          ) : viewMode === 'day' ? (
-            <DayView
-              selectedDate={anchorDate}
-              onChangeDate={setAnchorDate}
-              items={items}
-              onSelectSlot={(date, startTime, endTime) =>
-                openCreateModal({
-                  isRecurring: true,
-                  dayOfWeek: date.getDay(),
-                  date: formatDateISO(date),
-                  startTime,
-                  endTime,
-                })
-              }
-              onSelectItem={openEditModal}
-            />
-          ) : viewMode === 'week' ? (
-            <WeekView
-              weekDates={weekDates}
-              items={items}
-              onSelectSlot={(date, startTime, endTime) =>
-                openCreateModal({
-                  isRecurring: true,
-                  dayOfWeek: date.getDay(),
-                  date: formatDateISO(date),
-                  startTime,
-                  endTime,
-                })
-              }
-              onSelectItem={openEditModal}
-              onDropItem={handleDropItem}
-            />
           ) : (
-            <MonthView
-              anchorDate={anchorDate}
-              items={items}
-              onSelectDate={(date) =>
-                openCreateModal({
-                  isRecurring: false,
-                  dayOfWeek: date.getDay(),
-                  date: formatDateISO(date),
-                  startTime: '08:00',
-                  endTime: '10:00',
-                })
-              }
-              onSelectItem={openEditModal}
-            />
+            <>
+              {/* Toolbar */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setAnchorDate(new Date())}
+                    className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 text-xs font-bold text-slate-700 shadow-2xs transition cursor-pointer shrink-0"
+                  >
+                    Hôm nay
+                  </button>
+                  <div className="flex items-center bg-white border border-slate-200 rounded-xl overflow-hidden shadow-2xs shrink-0">
+                    <button
+                      type="button"
+                      onClick={navigatePrev}
+                      className="p-1.5 hover:bg-slate-50 text-slate-600 cursor-pointer"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={navigateNext}
+                      className="p-1.5 hover:bg-slate-50 text-slate-600 border-l border-slate-200 cursor-pointer"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <h2 className="text-sm sm:text-lg font-extrabold text-slate-900 ml-0.5 truncate">
+                    {rangeLabel}
+                  </h2>
+                </div>
+
+                <div className="hidden md:flex items-center gap-2">
+                  <div className="flex bg-slate-200/70 p-1 rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('day')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                        viewMode === 'day'
+                          ? 'bg-white text-indigo-700 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <CalendarDays className="w-3.5 h-3.5" />
+                      Ngày
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('week')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                        viewMode === 'week'
+                          ? 'bg-white text-indigo-700 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <CalendarRange className="w-3.5 h-3.5" />
+                      Tuần
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('month')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                        viewMode === 'month'
+                          ? 'bg-white text-indigo-700 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <Calendar className="w-3.5 h-3.5" />
+                      Tháng
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Calendar View */}
+              {loading && items.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-slate-200 p-16 text-center text-sm text-slate-400">
+                  Đang tải thời khóa biểu...
+                </div>
+              ) : viewMode === 'day' ? (
+                <DayView
+                  selectedDate={anchorDate}
+                  onChangeDate={setAnchorDate}
+                  items={items}
+                  onSelectSlot={(date, startTime, endTime) =>
+                    openCreateModal({
+                      isRecurring: true,
+                      dayOfWeek: date.getDay(),
+                      date: formatDateISO(date),
+                      startTime,
+                      endTime,
+                    })
+                  }
+                  onSelectItem={openEditModal}
+                />
+              ) : viewMode === 'week' ? (
+                <WeekView
+                  weekDates={weekDates}
+                  items={items}
+                  onSelectSlot={(date, startTime, endTime) =>
+                    openCreateModal({
+                      isRecurring: true,
+                      dayOfWeek: date.getDay(),
+                      date: formatDateISO(date),
+                      startTime,
+                      endTime,
+                    })
+                  }
+                  onSelectItem={openEditModal}
+                  onDropItem={handleDropItem}
+                />
+              ) : (
+                <MonthView
+                  anchorDate={anchorDate}
+                  items={items}
+                  onSelectDate={(date) =>
+                    openCreateModal({
+                      isRecurring: false,
+                      dayOfWeek: date.getDay(),
+                      date: formatDateISO(date),
+                      startTime: '08:00',
+                      endTime: '10:00',
+                    })
+                  }
+                  onSelectItem={openEditModal}
+                />
+              )}
+            </>
           )}
         </section>
       </main>
 
-      {/* Mobile Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 flex items-center justify-around shadow-lg">
+      {/* Native Mobile Bottom Tab Bar */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/92 backdrop-blur-xl border-t border-slate-200/90 px-2 pt-1.5 pb-safe flex items-center justify-around shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
         <button
           type="button"
           onClick={() => setViewMode('day')}
-          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-semibold cursor-pointer ${
-            viewMode === 'day' ? 'text-indigo-600' : 'text-slate-500'
+          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-bold transition cursor-pointer ${
+            viewMode === 'day' ? 'text-indigo-600' : 'text-slate-400'
           }`}
         >
           <CalendarDays className="w-5 h-5" />
@@ -646,8 +915,8 @@ export function Dashboard() {
         <button
           type="button"
           onClick={() => setViewMode('week')}
-          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-semibold cursor-pointer ${
-            viewMode === 'week' ? 'text-indigo-600' : 'text-slate-500'
+          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-bold transition cursor-pointer ${
+            viewMode === 'week' ? 'text-indigo-600' : 'text-slate-400'
           }`}
         >
           <CalendarRange className="w-5 h-5" />
@@ -656,7 +925,7 @@ export function Dashboard() {
         <button
           type="button"
           onClick={() => openCreateModal()}
-          className="flex items-center justify-center w-12 h-12 -mt-5 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-300 cursor-pointer active:scale-95 transition"
+          className="flex items-center justify-center w-13 h-13 -mt-6 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-500/35 ring-4 ring-white cursor-pointer active:scale-95 transition"
           aria-label="Thêm lịch mới"
         >
           <Plus className="w-6 h-6" />
@@ -664,8 +933,8 @@ export function Dashboard() {
         <button
           type="button"
           onClick={() => setViewMode('month')}
-          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-semibold cursor-pointer ${
-            viewMode === 'month' ? 'text-indigo-600' : 'text-slate-500'
+          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-bold transition cursor-pointer ${
+            viewMode === 'month' ? 'text-indigo-600' : 'text-slate-400'
           }`}
         >
           <Calendar className="w-5 h-5" />
@@ -673,14 +942,13 @@ export function Dashboard() {
         </button>
         <button
           type="button"
-          onClick={() => setNotifOpen(true)}
-          className="relative flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-semibold text-slate-500 cursor-pointer"
+          onClick={() => setViewMode('overview')}
+          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-bold transition cursor-pointer ${
+            viewMode === 'overview' ? 'text-indigo-600' : 'text-slate-400'
+          }`}
         >
-          <Bell className="w-5 h-5" />
-          {pushSubscribed && (
-            <span className="w-2 h-2 rounded-full bg-emerald-500 absolute top-1 right-3" />
-          )}
-          <span>Thông báo</span>
+          <LayoutGrid className="w-5 h-5" />
+          <span>Tổng quan</span>
         </button>
       </nav>
 
@@ -720,7 +988,7 @@ export function Dashboard() {
       {/* Toast Notification */}
       {toast && (
         <div
-          className={`fixed bottom-20 md:bottom-5 right-4 z-50 px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold text-white ${
+          className={`fixed bottom-24 md:bottom-5 right-4 left-4 md:left-auto z-50 px-4 py-2.5 rounded-2xl shadow-lg text-sm font-semibold text-white text-center md:text-left ${
             toast.type === 'success' ? 'bg-emerald-600' : 'bg-rose-600'
           }`}
         >

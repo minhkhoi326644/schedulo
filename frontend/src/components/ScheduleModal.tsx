@@ -317,10 +317,14 @@ export function ScheduleModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-      <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4">
+      <div className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl shadow-2xl border-t sm:border border-slate-200 overflow-hidden max-h-[92dvh] flex flex-col animate-sheet-up">
+        {/* Mobile Drag Handle */}
+        <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-slate-50/60">
+          <div className="w-10 h-1 rounded-full bg-slate-300" />
+        </div>
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/60">
+        <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 bg-slate-50/60">
           <div className="flex items-center gap-2.5">
             <span
               style={{ backgroundColor: `${color}18`, color }}
@@ -701,8 +705,8 @@ export function ScheduleModal({
             />
           </div>
 
-          {/* Footer actions */}
-          <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+          {/* Footer actions (sticky at bottom so mobile keyboard doesn't hide Save) */}
+          <div className="sticky bottom-0 -mx-6 px-6 py-3.5 bg-white/95 backdrop-blur border-t border-slate-100 flex items-center justify-between pb-safe">
             {editingItem ? (
               <button
                 type="button"
